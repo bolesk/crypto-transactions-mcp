@@ -2,7 +2,9 @@
 
 from typing import Any, Optional
 
+from domain.policies.paginate_transactions import paginate_transactions
 from domain.transaction import CryptoTransaction
+from domain.transaction_page import TransactionPage
 from infrastructure.notion.client import NotionClient
 from infrastructure.notion.formatters import (
     EXCHANGE_PROPERTY,
@@ -35,7 +37,9 @@ class NotionTransactionRepository(TransactionRepository):
                 {"parent": {"database_id": self._database_id}, "properties": properties}
             )
 
-    async def find_all(self, filters: TransactionFilters) -> list[CryptoTransaction]:
+    async def find_all(
+        self, filters: TransactionFilters, limit: Optional[int] = None, offset: int = 0
+    ) -> TransactionPage:
         body: dict[str, Any] = {"page_size": 100}
         query_filter = self._build_filter(filters)
         if query_filter is not None:
@@ -51,7 +55,8 @@ class NotionTransactionRepository(TransactionRepository):
                 break
             cursor = result["next_cursor"]
 
-        return [to_transaction(page) for page in pages]
+        matches: list[CryptoTransaction] = [to_transaction(page) for page in pages]
+        return paginate_transactions(matches, limit, offset)
 
     async def _find_page_by_id(self, transaction_id: str) -> Optional[dict[str, Any]]:
         body = {

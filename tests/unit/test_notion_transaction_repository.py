@@ -50,10 +50,10 @@ async def test_save_with_existing_id_updates_same_page(repository: NotionTransac
     await repository.save(_make_transaction(id="order-1", notes="prima"))
     await repository.save(_make_transaction(id="order-1", notes="seconda"))
 
-    all_transactions = await repository.find_all(TransactionFilters())
+    page = await repository.find_all(TransactionFilters())
 
-    assert len(all_transactions) == 1
-    assert all_transactions[0].notes == "seconda"
+    assert len(page.items) == 1
+    assert page.items[0].notes == "seconda"
 
 
 async def test_find_all_filters_by_symbol_exchange_and_side(
@@ -63,28 +63,42 @@ async def test_find_all_filters_by_symbol_exchange_and_side(
     await repository.save(_make_transaction(id="2", symbol="ETH/USDT", exchange="Binance", side="SELL"))
     await repository.save(_make_transaction(id="3", symbol="BTC/USDT", exchange="Coinbase", side="SELL"))
 
-    result = await repository.find_all(TransactionFilters(symbol="BTC/USDT", exchange="Binance"))
+    page = await repository.find_all(TransactionFilters(symbol="BTC/USDT", exchange="Binance"))
 
-    assert [t.id for t in result] == ["1"]
+    assert [t.id for t in page.items] == ["1"]
 
 
 async def test_find_all_filters_by_date_range(repository: NotionTransactionRepository) -> None:
     await repository.save(_make_transaction(id="old", timestamp=datetime(2025, 1, 1, tzinfo=timezone.utc)))
     await repository.save(_make_transaction(id="new", timestamp=datetime(2026, 6, 1, tzinfo=timezone.utc)))
 
-    result = await repository.find_all(
+    page = await repository.find_all(
         TransactionFilters(date_from=datetime(2026, 1, 1, tzinfo=timezone.utc))
     )
 
-    assert [t.id for t in result] == ["new"]
+    assert [t.id for t in page.items] == ["new"]
 
 
-async def test_find_all_paginates_across_multiple_pages() -> None:
+async def test_find_all_walks_multiple_notion_api_pages() -> None:
+    """FakeNotionClient(page_size=1) forza più round-trip di query verso
+    l'API Notion (cursor interno), non va confuso con limit/offset del
+    port: qui verifichiamo solo che il repository li ricomponga tutti."""
     repository = NotionTransactionRepository(FakeNotionClient(page_size=1), database_id="fake-db")
     await repository.save(_make_transaction(id="1"))
     await repository.save(_make_transaction(id="2"))
     await repository.save(_make_transaction(id="3"))
 
-    result = await repository.find_all(TransactionFilters())
+    page = await repository.find_all(TransactionFilters())
 
-    assert {t.id for t in result} == {"1", "2", "3"}
+    assert {t.id for t in page.items} == {"1", "2", "3"}
+
+
+async def test_find_all_applies_limit_and_offset(repository: NotionTransactionRepository) -> None:
+    await repository.save(_make_transaction(id="1", timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc)))
+    await repository.save(_make_transaction(id="2", timestamp=datetime(2026, 2, 1, tzinfo=timezone.utc)))
+    await repository.save(_make_transaction(id="3", timestamp=datetime(2026, 3, 1, tzinfo=timezone.utc)))
+
+    page = await repository.find_all(TransactionFilters(), limit=2, offset=1)
+
+    assert [t.id for t in page.items] == ["2", "1"]
+    assert page.has_more is False

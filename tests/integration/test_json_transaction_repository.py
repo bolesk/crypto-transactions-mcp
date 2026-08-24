@@ -48,10 +48,10 @@ async def test_save_with_existing_id_overwrites(repository: JsonTransactionRepos
     await repository.save(_make_transaction(id="1", notes="prima versione"))
     await repository.save(_make_transaction(id="1", notes="seconda versione"))
 
-    all_transactions = await repository.find_all(TransactionFilters())
+    page = await repository.find_all(TransactionFilters())
 
-    assert len(all_transactions) == 1
-    assert all_transactions[0].notes == "seconda versione"
+    assert len(page.items) == 1
+    assert page.items[0].notes == "seconda versione"
 
 
 async def test_get_by_id_returns_none_when_missing(repository: JsonTransactionRepository) -> None:
@@ -62,9 +62,33 @@ async def test_find_all_applies_filters(repository: JsonTransactionRepository) -
     await repository.save(_make_transaction(id="1", symbol="BTC/USDT", exchange="Binance"))
     await repository.save(_make_transaction(id="2", symbol="ETH/USDT", exchange="Binance"))
 
-    result = await repository.find_all(TransactionFilters(symbol="ETH/USDT"))
+    page = await repository.find_all(TransactionFilters(symbol="ETH/USDT"))
 
-    assert [t.id for t in result] == ["2"]
+    assert [t.id for t in page.items] == ["2"]
+
+
+async def test_find_all_sorts_descending_and_paginates(repository: JsonTransactionRepository) -> None:
+    await repository.save(_make_transaction(id="1", timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc)))
+    await repository.save(_make_transaction(id="2", timestamp=datetime(2026, 2, 1, tzinfo=timezone.utc)))
+    await repository.save(_make_transaction(id="3", timestamp=datetime(2026, 3, 1, tzinfo=timezone.utc)))
+
+    first_page = await repository.find_all(TransactionFilters(), limit=2, offset=0)
+    second_page = await repository.find_all(TransactionFilters(), limit=2, offset=2)
+
+    assert [t.id for t in first_page.items] == ["3", "2"]
+    assert first_page.has_more is True
+    assert [t.id for t in second_page.items] == ["1"]
+    assert second_page.has_more is False
+
+
+async def test_find_all_without_limit_returns_everything(repository: JsonTransactionRepository) -> None:
+    await repository.save(_make_transaction(id="1"))
+    await repository.save(_make_transaction(id="2"))
+
+    page = await repository.find_all(TransactionFilters())
+
+    assert len(page.items) == 2
+    assert page.has_more is False
 
 
 async def test_transfer_round_trips_with_null_price_and_value(

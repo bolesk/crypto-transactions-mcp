@@ -8,7 +8,7 @@ from typing import Optional
 from domain.asset_position import AssetPosition
 from domain.dto.portfolio_entry import PortfolioEntry
 from domain.policies.cost_basis_engine.compute_positions import CostBasisMethod, compute_positions
-from domain.transaction import CryptoTransaction
+from domain.transaction_page import TransactionPage
 from interfaces.price_feed import PriceFeed, PriceNotFoundError
 from interfaces.transaction_repository import TransactionFilters, TransactionRepository
 
@@ -25,8 +25,8 @@ class GetPortfolioSummaryUseCase:
         cost_basis_method: CostBasisMethod,
     ) -> list[PortfolioEntry]:
         filters: TransactionFilters = TransactionFilters(date_to=_end_of_day(as_of_date))
-        transactions: list[CryptoTransaction] = await self._repository.find_all(filters)
-        positions: dict[str, AssetPosition] = compute_positions(transactions, cost_basis_method)
+        page: TransactionPage = await self._repository.find_all(filters)
+        positions: dict[str, AssetPosition] = compute_positions(page.items, cost_basis_method)
 
         entries: list[PortfolioEntry] = []
         for position in positions.values():

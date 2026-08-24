@@ -11,6 +11,7 @@ from delivery.factories import (
     get_log_transfer_usecase,
     get_transaction_history_usecase,
 )
+from domain.transaction_page import TransactionPage
 from interfaces.transaction_repository import TransactionFilters
 from usecases.dto import TransactionUpsertInput, TransferUpsertInput
 
@@ -143,11 +144,18 @@ def register_tools(mcp: FastMCP) -> None:
         side: Optional[Literal["BUY", "SELL", "TRANSFER"]] = None,
         date_from: Optional[datetime] = None,
         date_to: Optional[datetime] = None,
-    ) -> list[dict]:
-        """Restituisce lo storico delle transazioni salvate (trade e
-        transfer), filtrato opzionalmente per symbol, exchange, side
-        (usa "TRANSFER" per i soli transfer) e/o intervallo di date
-        (date_from/date_to, inclusivi, in UTC).
+        limit: int = 50,
+        offset: int = 0,
+    ) -> dict:
+        """Restituisce una pagina dello storico delle transazioni salvate
+        (trade e transfer), filtrato opzionalmente per symbol, exchange,
+        side (usa "TRANSFER" per i soli transfer) e/o intervallo di date
+        (date_from/date_to, inclusivi, in UTC). Ordinato per data
+        decrescente (le più recenti prima).
+
+        `limit` (default 50) e `offset` paginano il risultato: se
+        `has_more` nella risposta è true, richiama di nuovo il tool con
+        `offset` aumentato di `limit` per la pagina successiva.
         """
         filters = TransactionFilters(
             symbol=symbol,
@@ -156,5 +164,10 @@ def register_tools(mcp: FastMCP) -> None:
             date_from=date_from,
             date_to=date_to,
         )
-        transactions = await get_transaction_history_usecase().execute(filters)
-        return [t.model_dump(mode="json") for t in transactions]
+        page: TransactionPage = await get_transaction_history_usecase().execute(
+            filters, limit=limit, offset=offset
+        )
+        return {
+            "transactions": [t.model_dump(mode="json") for t in page.items],
+            "has_more": page.has_more,
+        }

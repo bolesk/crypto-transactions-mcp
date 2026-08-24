@@ -5,7 +5,9 @@ import json
 from pathlib import Path
 from typing import Optional
 
+from domain.policies.paginate_transactions import paginate_transactions
 from domain.transaction import CryptoTransaction
+from domain.transaction_page import TransactionPage
 from interfaces.transaction_repository import TransactionFilters, TransactionRepository
 
 DEFAULT_STORAGE_PATH = Path(__file__).resolve().parent.parent / "data" / "crypto_transactions.json"
@@ -35,10 +37,13 @@ class JsonTransactionRepository(TransactionRepository):
             transactions.append(transaction)
             self._write_all(transactions)
 
-    async def find_all(self, filters: TransactionFilters) -> list[CryptoTransaction]:
+    async def find_all(
+        self, filters: TransactionFilters, limit: Optional[int] = None, offset: int = 0
+    ) -> TransactionPage:
         async with self._lock:
             transactions = self._read_all()
-        return [t for t in transactions if self._matches(t, filters)]
+        matches: list[CryptoTransaction] = [t for t in transactions if self._matches(t, filters)]
+        return paginate_transactions(matches, limit, offset)
 
     @staticmethod
     def _matches(transaction: CryptoTransaction, filters: TransactionFilters) -> bool:

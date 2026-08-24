@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Literal, Optional
 
 from domain.transaction import CryptoTransaction
+from domain.transaction_page import TransactionPage
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,12 @@ class TransactionRepository(ABC):
         ...
 
     @abstractmethod
-    async def find_all(self, filters: TransactionFilters) -> list[CryptoTransaction]:
-        """Restituisce le transazioni che soddisfano i filtri forniti."""
+    async def find_all(
+        self, filters: TransactionFilters, limit: Optional[int] = None, offset: int = 0
+    ) -> TransactionPage:
+        """Restituisce una pagina di transazioni che soddisfano i filtri,
+        ordinate per timestamp decrescente (più recenti prima). limit=None
+        (default) restituisce tutte le transazioni corrispondenti, usato
+        dai calcoli che richiedono lo storico completo (es. il portfolio
+        summary)."""
         ...
