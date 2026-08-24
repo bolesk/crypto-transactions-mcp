@@ -10,6 +10,7 @@ dependencies = [
     "pydantic>=2",
     "pydantic-settings>=2.14.2",
     "python-dotenv>=1.2.2",
+    "yfinance>=1.6.0",
 ]
 
 [dependency-groups]
