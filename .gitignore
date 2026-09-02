@@ -10,5 +10,12 @@ wheels/
 .venv
 .env
 
+# macOS
+.DS_Store
+
 # Local data storage
 data/
+
+# Planning docs — staged here temporarily, not part of this repo's history
+CLAUDE.md
+docs/
